@@ -19,6 +19,36 @@ import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
 import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTES, INDEX_HTML_MAX_BYTES, type DossierCaps } from './vendor/makefun-game.ts';
 
+function twinlightManifest() {
+  const here = fileURLToPath(new URL('.', import.meta.url));
+  let gameFiles = 0;
+  let screenshotFiles = 0;
+  let totalBytes = 0;
+
+  const walk = (dir: string, isGame: boolean) => {
+    if (!existsSync(dir)) return;
+    try {
+      const entries = readdirSync(dir, { withFileTypes: true });
+      for (const entry of entries) {
+        const fullPath = join(dir, entry.name);
+        if (entry.isDirectory()) {
+          walk(fullPath, isGame);
+        } else if (entry.isFile()) {
+          const st = lstatSync(fullPath);
+          totalBytes += st.size;
+          if (isGame) gameFiles++;
+          else screenshotFiles++;
+        }
+      }
+    } catch {}
+  };
+
+  walk(join(here, 'game'), true);
+  walk(join(here, 'screenshots'), false);
+
+  return { title: 'TWINLIGHT', gameFiles, screenshotFiles, totalBytes };
+}
+
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
@@ -38,6 +68,8 @@ const caps: DossierCaps = {
   game_max_bytes: 50331648,
   game_path_max_bytes: 1000,
 };
+const manifest = twinlightManifest();
+console.log(`TWINLIGHT pack: ${manifest.gameFiles} game files, ${manifest.screenshotFiles} screenshots, ${manifest.totalBytes} bytes`);
 try {
   writeFileSync(
     join(out, 'dossier.json'),
